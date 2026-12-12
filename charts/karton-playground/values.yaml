@@ -60,8 +60,11 @@ karton:
   yaramatcher:
     enabled: true
     image: certpl/karton-yaramatcher:v1.3.0
-    # Public Malpedia YARA-Signator archive, fetched at pod startup.
-    rulesUrl: https://malpedia.caad.fkie.fraunhofer.de/api/get/yara/auto/zip
+    archiveUrl: https://github.com/YARAHQ/yara-forge/releases/latest/download/yara-forge-rules-core.zip
+    updates:
+      enabled: true
+      # Mondays at 06:00 UTC.
+      schedule: "0 6 * * 1"
     resources: {}
   extractor:
     image: certpl/karton-config-extractor:v2.3.1

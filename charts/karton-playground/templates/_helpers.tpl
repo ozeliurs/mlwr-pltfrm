@@ -31,13 +31,23 @@ app.kubernetes.io/component: {{ .component }}
 {{- define "karton-playground.kartonEnv" -}}
 - name: KARTON_REDIS_HOST
   value: {{ include "karton-playground.name" (dict "root" . "component" "redis") | quote }}
-- name: KARTON_S3_ADDRESS
-  value: {{ printf "http://%s:9000" (include "karton-playground.name" (dict "root" . "component" "silo")) | quote }}
 - name: KARTON_S3_BUCKET
   value: karton
+{{ include "karton-playground.s3Env" . }}
+{{- end -}}
+
+{{- define "karton-playground.s3Env" -}}
+- name: KARTON_S3_ADDRESS
+  value: {{ printf "http://%s:9000" (include "karton-playground.name" (dict "root" . "component" "silo")) | quote }}
 - name: KARTON_S3_ACCESS_KEY
   value: mwdb
 {{ include "karton-playground.secretEnv" (dict "root" . "name" "KARTON_S3_SECRET_KEY" "key" "silo-root-password") }}
+{{- end -}}
+
+{{- define "karton-playground.yaraRulesEnv" -}}
+- name: YARA_ARCHIVE_URL
+  value: {{ required "karton.yaramatcher.archiveUrl is required when the YARA matcher is enabled" .Values.karton.yaramatcher.archiveUrl | quote }}
+{{ include "karton-playground.s3Env" . }}
 {{- end -}}
 
 {{- define "karton-playground.workload" -}}

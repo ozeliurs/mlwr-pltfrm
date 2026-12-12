@@ -11,7 +11,7 @@
 {{- end }}
 {{- with $karton.yaramatcher }}
 {{- if .enabled }}
-{{- $workers = append $workers (dict "name" "karton-yaramatcher" "image" .image "resources" .resources "command" (list "karton-yaramatcher") "args" (list "--rules" "/malpedia/rules")) }}
+{{- $workers = append $workers (dict "name" "karton-yaramatcher" "image" .image "resources" .resources "command" (list "karton-yaramatcher") "args" (list "--rules" "/yara-forge/rules")) }}
 {{- end }}
 {{- end }}
 {{- range $worker := $workers }}
@@ -32,6 +32,10 @@ spec:
       {{- include "karton-playground.labels" $ctx | nindent 6 }}
   template:
     metadata:
+      {{- if $isYaraMatcher }}
+      annotations:
+        karton-playground/rules-source: {{ $karton.yaramatcher.archiveUrl | default "" | sha256sum | quote }}
+      {{- end }}
       labels:
         {{- include "karton-playground.labels" $ctx | nindent 8 }}
     spec:
@@ -44,18 +48,18 @@ spec:
       initContainers:
         {{- include "karton-playground.waitFor" (dict "root" $ "services" $dependencies) | nindent 8 }}
         {{- if $isYaraMatcher }}
-        - name: import-malpedia-rules
+        - name: load-yara-forge-rules
           image: {{ $worker.image | quote }}
           command: [python3, "-c"]
           args:
             - |
-              {{- $.Files.Get "files/import-malpedia-rules.py" | trim | nindent 14 }}
+              {{- $.Files.Get "files/yara-forge-rules.py" | trim | nindent 14 }}
+            - load
           env:
-            - name: MALPEDIA_RULES_URL
-              value: {{ required "karton.yaramatcher.rulesUrl is required when the YARA matcher is enabled" $karton.yaramatcher.rulesUrl | quote }}
+            {{- include "karton-playground.yaraRulesEnv" $ | nindent 12 }}
           volumeMounts:
-            - name: malpedia-rules
-              mountPath: /malpedia
+            - name: yara-rules
+              mountPath: /yara-forge
         {{- end }}
       containers:
         - name: {{ $worker.name }}
@@ -96,8 +100,8 @@ spec:
               readOnly: true
           {{- else if $isYaraMatcher }}
           volumeMounts:
-            - name: malpedia-rules
-              mountPath: /malpedia
+            - name: yara-rules
+              mountPath: /yara-forge
               readOnly: true
           {{- end }}
       {{- if eq $worker.name "karton-config-extractor" }}
@@ -111,7 +115,7 @@ spec:
             {{- end }}
       {{- else if $isYaraMatcher }}
       volumes:
-        - name: malpedia-rules
+        - name: yara-rules
           emptyDir: {}
       {{- end }}
 {{- end }}

@@ -86,25 +86,39 @@ deployment port-forwards above to access them. PostgreSQL, Redis, the Silo S3
 API, and the MWDB backend retain cluster-internal Services for the workloads
 that need them.
 
-## YARA scanning with Malpedia
+## YARA scanning with YARA Forge
 
-The Karton YARA matcher is enabled by default. When its Pod starts, it downloads
-Malpedia's [public, automatically generated YARA-Signator rules](https://github.com/malpedia/signator-rules)
-(CC BY-SA 4.0) over HTTPS. No API key is needed. The matcher scans supported
-Karton samples locally, and the MWDB reporter writes hits as `yara:` tags.
+The Karton YARA matcher uses the [YARA Forge Core bundle](https://github.com/YARAHQ/yara-forge),
+which includes Malpedia rules. The matcher scans supported Karton samples
+locally, and the MWDB reporter writes hits as `yara:` tags.
 
-The matcher Pod needs outbound HTTPS access to Malpedia. Restart
-`deployment/playground-karton-yaramatcher` to refresh the rules, or use
-`karton.yaramatcher.rulesUrl` to point to a compatible ZIP mirror.
-Set `karton.yaramatcher.enabled=false` to skip this worker. The upstream matcher
-image is published for `linux/amd64`.
+The matcher downloads the bundle on first startup. Every Monday at 06:00 UTC,
+the `playground-yara-refresh` CronJob downloads the latest bundle, compiles it
+with the matcher's YARA engine, and caches validated rules in Silo. It rolls out
+only the matcher when the cached bundle differs from its last applied update.
+Failed downloads or invalid rule bundles leave the running matcher in place.
 
-To pick up the new chart defaults on an existing release while preserving your
-overrides, upgrade with Helm 3.14 or newer:
+The matcher init container and updater need outbound HTTPS access to the
+release archive. The default updater requires Kubernetes 1.27 or newer for UTC
+scheduling. Configure `karton.yaramatcher.updates.schedule` to change the
+schedule, `karton.yaramatcher.updates.enabled=false` to disable weekly updates,
+or `karton.yaramatcher.archiveUrl` to use another YARA Forge bundle or ZIP
+mirror. Set `karton.yaramatcher.enabled=false` to disable both the worker and
+its updater. The upstream matcher image is published for `linux/amd64`.
+
+To pick up the new chart defaults on an existing release while preserving overrides,
+upgrade with Helm 3.14 or newer:
 
 ```sh
 helm upgrade playground ./charts/karton-playground \
   --namespace karton --reset-then-reuse-values --wait --timeout 10m
+```
+
+To refresh immediately:
+
+```sh
+kubectl -n karton create job --from=cronjob/playground-yara-refresh \
+  "playground-yara-refresh-$(date +%s)"
 ```
 
 ## Enable config extraction
