@@ -51,6 +51,15 @@ karton:
   classifier:
     image: certpl/karton-classifier:v2.2.0
     resources: {}
+  dieClassifier:
+    enabled: true
+    image: ghcr.io/ozeliurs/karton-die-classifier@sha256:3f9c653020531633c1d3820c26174bbb3b9044a3a27b43d79d03e81d3228c701
+    scanTimeout: 60
+    maxFileSizeMiB: 50
+    resources:
+      limits:
+        cpu: "1"
+        memory: 512Mi
   archiveExtractor:
     enabled: true
     image: certpl/karton-archive-extractor:v1.5.1

@@ -2,11 +2,12 @@ apiVersion: v2
 name: karton-playground
 description: CERT Polska's Karton and MWDB playground for Kubernetes
 type: application
-version: 0.5.1
+version: 0.6.0
 appVersion: "5.9.1"
 home: https://github.com/CERT-Polska/karton-playground
 sources:
   - https://github.com/CERT-Polska/karton-playground
   - https://github.com/CERT-Polska/karton-archive-extractor
+  - https://github.com/ozeliurs/karton-die-classifier
   - https://github.com/CERT-Polska/karton-yaramatcher
   - https://github.com/YARAHQ/yara-forge

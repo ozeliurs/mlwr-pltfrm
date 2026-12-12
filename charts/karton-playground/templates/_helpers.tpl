@@ -112,6 +112,10 @@ spec:
 {{- define "karton-playground.waitFor" -}}
 - name: wait-for-services
   image: {{ .root.Values.waitImage | quote }}
+  {{- with .securityContext }}
+  securityContext:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
   command: [sh, "-ec"]
   args:
     - |

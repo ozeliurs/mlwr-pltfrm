@@ -1,4 +1,9 @@
 {{- $karton := .Values.karton }}
+{{- $dieSecurityContext := dict
+  "allowPrivilegeEscalation" false
+  "readOnlyRootFilesystem" true
+  "capabilities" (dict "drop" (list "ALL"))
+}}
 {{- $reporterArgs := list }}
 {{- if $karton.reporter.reportUnrecognized }}
 {{- $reporterArgs = list "--report-unrecognized" }}
@@ -10,6 +15,11 @@
   (dict "name" "karton-dashboard" "image" $karton.dashboard.image "resources" $karton.dashboard.resources "command" (list "karton-dashboard") "args" (list "run" "--host" "127.0.0.1"))
   (dict "name" "karton-mwdb-reporter" "image" $karton.reporter.image "resources" $karton.reporter.resources "command" (list "karton-mwdb-reporter") "args" $reporterArgs)
 }}
+{{- with $karton.dieClassifier }}
+{{- if .enabled }}
+{{- $workers = append $workers (dict "name" "karton-die-classifier" "image" .image "resources" .resources "securityContext" $dieSecurityContext) }}
+{{- end }}
+{{- end }}
 {{- with $karton.archiveExtractor }}
 {{- if .enabled }}
 {{- $workers = append $workers (dict "name" "karton-archive-extractor" "image" .image "resources" .resources "securityContext" .securityContext "command" (list "karton-archive-extractor")) }}
@@ -26,6 +36,7 @@
 {{- range $worker := $workers }}
 {{- $ctx := dict "root" $ "component" $worker.name }}
 {{- $isYaraMatcher := eq $worker.name "karton-yaramatcher" }}
+{{- $isDieClassifier := eq $worker.name "karton-die-classifier" }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -50,12 +61,24 @@ spec:
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
+      {{- if $isDieClassifier }}
+      nodeSelector:
+        kubernetes.io/os: linux
+        kubernetes.io/arch: amd64
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      {{- end }}
       {{- $dependencies := dict "redis" 6379 "silo" 9000 }}
       {{- if eq $worker.name "karton-mwdb-reporter" }}
         {{- $_ := set $dependencies "mwdb-web" 80 }}
       {{- end }}
       initContainers:
-        {{- include "karton-playground.waitFor" (dict "root" $ "services" $dependencies) | nindent 8 }}
+        {{- include "karton-playground.waitFor" (dict "root" $ "services" $dependencies "securityContext" (ternary $dieSecurityContext (dict) $isDieClassifier)) | nindent 8 }}
         {{- if $isYaraMatcher }}
         - name: load-yara-forge-rules
           image: {{ $worker.image | quote }}
@@ -85,6 +108,12 @@ spec:
           {{- end }}
           env:
             {{- include "karton-playground.kartonEnv" $ | nindent 12 }}
+            {{- if $isDieClassifier }}
+            - name: KARTON_DIE_SCAN_TIMEOUT
+              value: {{ $karton.dieClassifier.scanTimeout | quote }}
+            - name: KARTON_DIE_MAX_FILE_SIZE_MIB
+              value: {{ $karton.dieClassifier.maxFileSizeMiB | quote }}
+            {{- end }}
             {{- if eq $worker.name "karton-mwdb-reporter" }}
             - name: KARTON_MWDB_API_URL
               value: {{ printf "http://%s/api/" (include "karton-playground.name" (dict "root" $ "component" "mwdb-web")) | quote }}
@@ -116,6 +145,10 @@ spec:
             - name: yara-rules
               mountPath: /yara-forge
               readOnly: true
+          {{- else if $isDieClassifier }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           {{- end }}
       {{- if eq $worker.name "karton-config-extractor" }}
       volumes:
@@ -129,6 +162,10 @@ spec:
       {{- else if $isYaraMatcher }}
       volumes:
         - name: yara-rules
+          emptyDir: {}
+      {{- else if $isDieClassifier }}
+      volumes:
+        - name: tmp
           emptyDir: {}
       {{- end }}
 {{- end }}

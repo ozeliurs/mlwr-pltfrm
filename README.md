@@ -92,14 +92,22 @@ The MWDB reporter uploads unrecognized files by default, including extracted
 files the classifier cannot identify. Set `karton.reporter.reportUnrecognized=false`
 to skip them.
 
-The community [Detect It Easy worker](https://github.com/raw-data/karton-die-classifier)
-is not deployed. Version 1.0.0 requires `karton-core>=4.2.0,<5.0.0`, which cannot
-be installed with the chart's Karton Core 5.9.1. Upstream also has an unmerged
-[DiE JSON parser update](https://github.com/raw-data/karton-die-classifier/pull/2).
-The module is designed to send compiler, packer, and protector signatures as
-`die:` tags through the MWDB reporter, but it does not emit a separate executable
-format tag. The existing Karton classifier continues to identify executable
-types. This chart does not produce DiE tags.
+The [Detect It Easy worker](https://github.com/ozeliurs/karton-die-classifier)
+is enabled by default. It runs DiE 4.0.0 with Karton Core 5.9.1. The MWDB reporter
+attaches detections to samples as `die:` tags for executable format,
+architecture, compiler, packer, and protector when DiE identifies them.
+
+The chart pins the [tested hardened build](https://github.com/ozeliurs/karton-die-classifier/actions/runs/49028059568)
+by digest and schedules it on `linux/amd64` nodes. It runs as UID/GID `10001`
+with no Linux capabilities, a read-only root filesystem, and writable `/tmp`.
+
+| Helm value under `karton.dieClassifier` | Default | Purpose |
+| --- | --- | --- |
+| `scanTimeout` | `60` | Seconds per DiE subprocess (`KARTON_DIE_SCAN_TIMEOUT`) |
+| `maxFileSizeMiB` | `50` | Skip samples larger than this size (`KARTON_DIE_MAX_FILE_SIZE_MIB`) |
+| `resources.limits` | `1` CPU, `512Mi` memory | Per-container resource limits |
+
+Set `karton.dieClassifier.enabled=false` to disable the worker.
 
 ## YARA scanning with YARA Forge
 
