@@ -24,6 +24,7 @@ silo:
 
 mwdb:
   image: certpl/mwdb:v2.19.0
+  # Used when ingress is disabled. With ingress, MWDB uses https://<ingress.host>.
   baseUrl: http://127.0.0.1:8080
   resources: {}
 
@@ -31,6 +32,15 @@ mwdbWeb:
   image: certpl/mwdb-web:v2.19.0
   maxUploadSize: 50M
   resources: {}
+
+ingress:
+  enabled: false
+  # Empty uses the cluster's default IngressClass.
+  className: ""
+  host: ""
+  # Name of the TLS Secret for host, in the release namespace.
+  tlsSecretName: ""
+  annotations: {}
 
 karton:
   systemImage: certpl/karton-system:v5.9.1

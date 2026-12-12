@@ -3,7 +3,7 @@
   (dict "name" "karton-system-router" "image" $karton.systemImage "resources" $karton.router.resources "command" (list "karton-system") "args" (list "--setup-bucket" "--disable-gc"))
   (dict "name" "karton-system-gc" "image" $karton.systemImage "resources" $karton.gc.resources "command" (list "karton-system") "args" (list "--disable-router"))
   (dict "name" "karton-classifier" "image" $karton.classifier.image "resources" $karton.classifier.resources)
-  (dict "name" "karton-dashboard" "image" $karton.dashboard.image "resources" $karton.dashboard.resources)
+  (dict "name" "karton-dashboard" "image" $karton.dashboard.image "resources" $karton.dashboard.resources "command" (list "karton-dashboard") "args" (list "run" "--host" "127.0.0.1"))
   (dict "name" "karton-mwdb-reporter" "image" $karton.reporter.image "resources" $karton.reporter.resources)
 }}
 {{- if $karton.extractor.modulesConfigMap }}
@@ -59,9 +59,11 @@ spec:
             - name: http
               containerPort: 5000
           readinessProbe:
-            httpGet:
-              path: /static/bootstrap.css
-              port: http
+            exec:
+              command:
+                - python3
+                - -c
+                - 'from urllib.request import urlopen; urlopen("http://127.0.0.1:5000/static/bootstrap.css", timeout=3).close()'
             timeoutSeconds: 5
           {{- end }}
           resources:

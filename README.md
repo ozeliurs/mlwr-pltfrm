@@ -22,8 +22,8 @@ In separate terminals, forward the interfaces you want to use:
 
 ```sh
 kubectl -n karton port-forward svc/playground-mwdb-web 8080:80
-kubectl -n karton port-forward svc/playground-karton-dashboard 8030:5000
-kubectl -n karton port-forward svc/playground-silo 8070:8070 8090:9000
+kubectl -n karton port-forward deploy/playground-karton-dashboard 8030:5000
+kubectl -n karton port-forward deploy/playground-silo 8070:8070 8090:9000
 ```
 
 - **MWDB:** <http://127.0.0.1:8080>, username `admin`.
@@ -47,12 +47,43 @@ actual admin password if using an existing MWDB database, since the reporter
 also uses it. Updating the Secret alone does not reset existing database or
 MWDB account passwords.
 
-This is a single-instance playground. Services are cluster-internal; use a
-trusted cluster. PostgreSQL, Redis, and Silo data survive Pod replacement with
+This is a single-instance playground. Use a trusted cluster. PostgreSQL,
+Redis, and Silo data survive Pod replacement with
 persistence enabled. `helm uninstall` keeps the claims and generated credentials
 for recovery. Reinstall with the same release name and namespace to reuse them.
 For a full teardown, delete the retained claims and Secret explicitly; the
 StorageClass reclaim policy controls deletion of the underlying volumes.
+
+## Publish MWDB over HTTPS
+
+Point your MWDB hostname at a public Ingress controller and provide a TLS
+Secret for that hostname in the `karton` namespace. Save the settings below as
+`ingress-values.yaml` and replace the example hostname, class, and Secret name.
+
+```yaml
+ingress:
+  enabled: true
+  className: your-public-ingress-class
+  host: mwdb.example.com
+  tlsSecretName: mwdb-tls
+```
+
+```sh
+helm upgrade playground ./charts/karton-playground \
+  --namespace karton --reuse-values -f ingress-values.yaml --wait --timeout 10m
+```
+
+Visit `https://mwdb.example.com` to reach the MWDB UI and its `/api/` endpoint.
+MWDB uses that HTTPS hostname for generated links. Configure HTTP-to-HTTPS
+redirection and the upload body size limit on your Ingress controller as
+needed. Use `ingress.annotations` for controller-specific settings; set the
+controller's upload limit at least as high as `mwdbWeb.maxUploadSize` (50M by
+default).
+
+The Karton dashboard and Silo console listen only on Pod loopback. Use the
+deployment port-forwards above to access them. PostgreSQL, Redis, the Silo S3
+API, and the MWDB backend retain cluster-internal Services for the workloads
+that need them.
 
 ## Enable config extraction
 

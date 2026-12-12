@@ -26,7 +26,7 @@
     "ports" (dict "redis" 6379) "readiness" $redisProbe "mounts" $dataMount
     "args" (list "redis-server" "--appendonly" "yes")) }}
 ---
-{{- $siloStart := "mkdir -p /data/mwdb /data/karton && exec silo server --address 0.0.0.0:9000 --console-address :8070 /data" }}
+{{- $siloStart := "mkdir -p /data/mwdb /data/karton && exec silo server --address 0.0.0.0:9000 --console-address 127.0.0.1:8070 /data" }}
 {{- $siloProbe := dict "httpGet" (dict "port" "s3" "path" "/minio/health/ready") }}
 {{ include "karton-playground.workload" (dict "root" . "component" "silo"
     "ports" (dict "s3" 9000 "console" 8070) "readiness" $siloProbe "mounts" $dataMount
