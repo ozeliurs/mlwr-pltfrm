@@ -88,7 +88,7 @@ that need them.
 
 ## YARA scanning with YARA Forge
 
-The Karton YARA matcher uses the [YARA Forge Core bundle](https://github.com/YARAHQ/yara-forge),
+The Karton YARA matcher uses the [YARA Forge Extended bundle](https://github.com/YARAHQ/yara-forge),
 which includes Malpedia rules. The matcher scans supported Karton samples
 locally, and the MWDB reporter writes hits as `yara:` tags.
 

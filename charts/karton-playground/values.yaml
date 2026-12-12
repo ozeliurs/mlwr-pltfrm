@@ -60,7 +60,7 @@ karton:
   yaramatcher:
     enabled: true
     image: certpl/karton-yaramatcher:v1.3.0
-    archiveUrl: https://github.com/YARAHQ/yara-forge/releases/latest/download/yara-forge-rules-core.zip
+    archiveUrl: https://github.com/YARAHQ/yara-forge/releases/latest/download/yara-forge-rules-extended.zip
     updates:
       enabled: true
       # Mondays at 06:00 UTC.
