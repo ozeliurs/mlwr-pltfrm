@@ -3,9 +3,9 @@
 The Helm chart at [`charts/karton-playground`](charts/karton-playground) deploys
 [CERT Polska's Karton Playground](https://github.com/CERT-Polska/karton-playground)
 on Kubernetes. It includes MWDB and its web UI, PostgreSQL, Redis, Silo object
-storage, and the Karton router, garbage collector, classifier, dashboard, YARA
-matcher, and MWDB reporter. The config extractor is deployed when you supply
-Malduck modules.
+storage, and the Karton router, garbage collector, classifier, archive extractor,
+dashboard, YARA matcher, and MWDB reporter. The config extractor is deployed when
+you supply Malduck modules.
 
 ## Install
 
@@ -120,6 +120,19 @@ To refresh immediately:
 kubectl -n karton create job --from=cronjob/playground-yara-refresh \
   "playground-yara-refresh-$(date +%s)"
 ```
+
+## Archive extraction
+
+The archive extractor is enabled by default. It unpacks archives and email
+attachments recognized by the classifier and sends extracted files back through
+Karton for classification and analysis.
+
+The upstream image is built for `linux/amd64`. Its ZipJail unpacker can require
+`SYS_PTRACE`, which the chart grants only to the archive extractor container.
+If your cluster policy disallows that capability, set
+`karton.archiveExtractor.enabled=false`. If your runtime supports ZipJail
+without it, remove the capability with
+`--set-json 'karton.archiveExtractor.securityContext.capabilities.add=[]'`.
 
 ## Enable config extraction
 

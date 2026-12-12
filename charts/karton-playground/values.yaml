@@ -51,6 +51,16 @@ karton:
   classifier:
     image: certpl/karton-classifier:v2.2.0
     resources: {}
+  archiveExtractor:
+    enabled: true
+    image: certpl/karton-archive-extractor:v1.5.1
+    resources: {}
+    securityContext:
+      allowPrivilegeEscalation: false
+      # Required by the upstream ZipJail unpacker on some runtimes.
+      capabilities:
+        add:
+          - SYS_PTRACE
   dashboard:
     image: certpl/karton-dashboard:v1.7.0
     resources: {}

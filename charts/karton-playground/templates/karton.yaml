@@ -6,6 +6,11 @@
   (dict "name" "karton-dashboard" "image" $karton.dashboard.image "resources" $karton.dashboard.resources "command" (list "karton-dashboard") "args" (list "run" "--host" "127.0.0.1"))
   (dict "name" "karton-mwdb-reporter" "image" $karton.reporter.image "resources" $karton.reporter.resources)
 }}
+{{- with $karton.archiveExtractor }}
+{{- if .enabled }}
+{{- $workers = append $workers (dict "name" "karton-archive-extractor" "image" .image "resources" .resources "securityContext" .securityContext "command" (list "karton-archive-extractor")) }}
+{{- end }}
+{{- end }}
 {{- if $karton.extractor.modulesConfigMap }}
 {{- $workers = append $workers (dict "name" "karton-config-extractor" "image" $karton.extractor.image "resources" $karton.extractor.resources "command" (list "karton-config-extractor") "args" (list "--modules" "/opt/malduck-modules")) }}
 {{- end }}
@@ -69,6 +74,10 @@ spec:
           {{- end }}
           {{- with $worker.args }}
           args: {{ toJson . }}
+          {{- end }}
+          {{- with $worker.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
           {{- end }}
           env:
             {{- include "karton-playground.kartonEnv" $ | nindent 12 }}
