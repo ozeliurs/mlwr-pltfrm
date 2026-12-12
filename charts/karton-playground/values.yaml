@@ -66,6 +66,7 @@ karton:
     resources: {}
   reporter:
     image: certpl/karton-mwdb-reporter:v1.3.0
+    reportUnrecognized: true
     resources: {}
   yaramatcher:
     enabled: true

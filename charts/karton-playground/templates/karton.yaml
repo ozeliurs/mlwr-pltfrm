@@ -1,10 +1,14 @@
 {{- $karton := .Values.karton }}
+{{- $reporterArgs := list }}
+{{- if $karton.reporter.reportUnrecognized }}
+{{- $reporterArgs = list "--report-unrecognized" }}
+{{- end }}
 {{- $workers := list
   (dict "name" "karton-system-router" "image" $karton.systemImage "resources" $karton.router.resources "command" (list "karton-system") "args" (list "--setup-bucket" "--disable-gc"))
   (dict "name" "karton-system-gc" "image" $karton.systemImage "resources" $karton.gc.resources "command" (list "karton-system") "args" (list "--disable-router"))
   (dict "name" "karton-classifier" "image" $karton.classifier.image "resources" $karton.classifier.resources)
   (dict "name" "karton-dashboard" "image" $karton.dashboard.image "resources" $karton.dashboard.resources "command" (list "karton-dashboard") "args" (list "run" "--host" "127.0.0.1"))
-  (dict "name" "karton-mwdb-reporter" "image" $karton.reporter.image "resources" $karton.reporter.resources)
+  (dict "name" "karton-mwdb-reporter" "image" $karton.reporter.image "resources" $karton.reporter.resources "command" (list "karton-mwdb-reporter") "args" $reporterArgs)
 }}
 {{- with $karton.archiveExtractor }}
 {{- if .enabled }}

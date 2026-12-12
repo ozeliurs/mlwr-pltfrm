@@ -86,6 +86,21 @@ deployment port-forwards above to access them. PostgreSQL, Redis, the Silo S3
 API, and the MWDB backend retain cluster-internal Services for the workloads
 that need them.
 
+## Classification and MWDB reporting
+
+The MWDB reporter uploads unrecognized files by default, including extracted
+files the classifier cannot identify. Set `karton.reporter.reportUnrecognized=false`
+to skip them.
+
+The community [Detect It Easy worker](https://github.com/raw-data/karton-die-classifier)
+is not deployed. Version 1.0.0 requires `karton-core>=4.2.0,<5.0.0`, which cannot
+be installed with the chart's Karton Core 5.9.1. Upstream also has an unmerged
+[DiE JSON parser update](https://github.com/raw-data/karton-die-classifier/pull/2).
+The module is designed to send compiler, packer, and protector signatures as
+`die:` tags through the MWDB reporter, but it does not emit a separate executable
+format tag. The existing Karton classifier continues to identify executable
+types. This chart does not produce DiE tags.
+
 ## YARA scanning with YARA Forge
 
 The Karton YARA matcher uses the [YARA Forge Extended bundle](https://github.com/YARAHQ/yara-forge),

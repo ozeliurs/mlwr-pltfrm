@@ -17,7 +17,9 @@ jobs:
         run: helm lint charts/karton-playground --strict
 
       - name: Render defaults
-        run: helm template playground charts/karton-playground > /dev/null
+        run: |
+          helm template playground charts/karton-playground > "$RUNNER_TEMP/karton-default.yaml"
+          grep -Fq 'args: ["--report-unrecognized"]' "$RUNNER_TEMP/karton-default.yaml"
 
       - name: Render with ingress and optional workers, without persistence
         run: |
@@ -31,10 +33,15 @@ jobs:
             --set karton.extractor.modulesConfigMap=malduck-modules \
             > /dev/null
 
-      - name: Render without optional workers
+      - name: Render without optional workers or unrecognized reporting
         run: |
           helm template playground charts/karton-playground \
             --set karton.archiveExtractor.enabled=false \
             --set karton.yaramatcher.enabled=false \
             --set-string karton.extractor.modulesConfigMap= \
-            > /dev/null
+            --set karton.reporter.reportUnrecognized=false \
+            > "$RUNNER_TEMP/karton-minimal.yaml"
+          if grep -Fq -- '--report-unrecognized' "$RUNNER_TEMP/karton-minimal.yaml"; then
+            echo "Unrecognized reporting is still enabled"
+            exit 1
+          fi
