@@ -1,0 +1,37 @@
+{{- $ctx := dict "root" . "component" "mwdb-web" }}
+{{- $mwdb := include "karton-playground.name" (dict "root" . "component" "mwdb") }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "karton-playground.name" $ctx }}
+  labels:
+    {{- include "karton-playground.labels" $ctx | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "karton-playground.labels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "karton-playground.labels" $ctx | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: mwdb-web
+          image: {{ .Values.mwdbWeb.image | quote }}
+          ports:
+            - name: http
+              containerPort: 80
+          env:
+            - name: PROXY_BACKEND_URL
+              value: {{ printf "http://%s:8080" $mwdb | quote }}
+            - name: NGINX_MAX_UPLOAD_SIZE
+              value: {{ .Values.mwdbWeb.maxUploadSize | quote }}
+          readinessProbe:
+            httpGet:
+              path: /api/server
+              port: http
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.mwdbWeb.resources | nindent 12 }}

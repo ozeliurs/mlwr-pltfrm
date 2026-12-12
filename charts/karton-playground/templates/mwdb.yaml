@@ -1,0 +1,62 @@
+{{- $ctx := dict "root" . "component" "mwdb" }}
+{{- $postgres := include "karton-playground.name" (dict "root" . "component" "postgres") }}
+{{- $redis := include "karton-playground.name" (dict "root" . "component" "redis") }}
+{{- $silo := include "karton-playground.name" (dict "root" . "component" "silo") }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "karton-playground.name" $ctx }}
+  labels:
+    {{- include "karton-playground.labels" $ctx | nindent 4 }}
+spec:
+  # MWDB's entrypoint configures the database before serving HTTP.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "karton-playground.labels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "karton-playground.labels" $ctx | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- include "karton-playground.waitFor" (dict "root" . "services" (dict "postgres" 5432 "redis" 6379 "silo" 9000)) | nindent 6 }}
+      containers:
+        - name: mwdb
+          image: {{ .Values.mwdb.image | quote }}
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: MWDB_BASE_URL
+              value: {{ .Values.mwdb.baseUrl | quote }}
+            - name: MWDB_REDIS_URI
+              value: {{ printf "redis://%s:6379/" $redis | quote }}
+            - name: MWDB_POSTGRES_URI
+              value: {{ printf "postgresql://mwdb@%s:5432/mwdb" $postgres | quote }}
+            {{- include "karton-playground.secretEnv" (dict "root" . "name" "PGPASSWORD" "key" "postgres-password") | nindent 12 }}
+            {{- include "karton-playground.secretEnv" (dict "root" . "name" "MWDB_ADMIN_PASSWORD" "key" "mwdb-admin-password") | nindent 12 }}
+            {{- include "karton-playground.secretEnv" (dict "root" . "name" "MWDB_SECRET_KEY" "key" "mwdb-secret-key") | nindent 12 }}
+            - name: MWDB_STORAGE_PROVIDER
+              value: s3
+            - name: MWDB_HASH_PATHING
+              value: "0"
+            - name: MWDB_S3_STORAGE_ENDPOINT
+              value: {{ printf "%s:9000" $silo | quote }}
+            - name: MWDB_S3_STORAGE_ACCESS_KEY
+              value: mwdb
+            {{- include "karton-playground.secretEnv" (dict "root" . "name" "MWDB_S3_STORAGE_SECRET_KEY" "key" "silo-root-password") | nindent 12 }}
+            - name: MWDB_S3_STORAGE_BUCKET_NAME
+              value: mwdb
+            - name: MWDB_ENABLE_KARTON
+              value: "1"
+            {{- include "karton-playground.kartonEnv" . | nindent 12 }}
+          readinessProbe:
+            httpGet:
+              path: /api/server
+              port: http
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.mwdb.resources | nindent 12 }}

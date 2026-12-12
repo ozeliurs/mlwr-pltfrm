@@ -1,0 +1,23 @@
+{{- if .Values.persistence.enabled }}
+{{- range $component := list "postgres" "redis" "silo" }}
+{{- $ctx := dict "root" $ "component" $component }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "karton-playground.name" $ctx }}
+  annotations:
+    helm.sh/resource-policy: keep
+  labels:
+    {{- include "karton-playground.labels" $ctx | nindent 4 }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  {{- with $.Values.persistence.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ (index $.Values $component).size | quote }}
+{{- end }}
+{{- end }}

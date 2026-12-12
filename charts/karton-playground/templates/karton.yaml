@@ -1,0 +1,85 @@
+{{- $karton := .Values.karton }}
+{{- $workers := list
+  (dict "name" "karton-system-router" "image" $karton.systemImage "resources" $karton.router.resources "command" (list "karton-system") "args" (list "--setup-bucket" "--disable-gc"))
+  (dict "name" "karton-system-gc" "image" $karton.systemImage "resources" $karton.gc.resources "command" (list "karton-system") "args" (list "--disable-router"))
+  (dict "name" "karton-classifier" "image" $karton.classifier.image "resources" $karton.classifier.resources)
+  (dict "name" "karton-dashboard" "image" $karton.dashboard.image "resources" $karton.dashboard.resources)
+  (dict "name" "karton-mwdb-reporter" "image" $karton.reporter.image "resources" $karton.reporter.resources)
+}}
+{{- if $karton.extractor.modulesConfigMap }}
+{{- $workers = append $workers (dict "name" "karton-config-extractor" "image" $karton.extractor.image "resources" $karton.extractor.resources "command" (list "karton-config-extractor") "args" (list "--modules" "/opt/malduck-modules")) }}
+{{- end }}
+{{- range $worker := $workers }}
+{{- $ctx := dict "root" $ "component" $worker.name }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "karton-playground.name" $ctx }}
+  labels:
+    {{- include "karton-playground.labels" $ctx | nindent 4 }}
+spec:
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "karton-playground.labels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "karton-playground.labels" $ctx | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- $dependencies := dict "redis" 6379 "silo" 9000 }}
+      {{- if eq $worker.name "karton-mwdb-reporter" }}
+        {{- $_ := set $dependencies "mwdb-web" 80 }}
+      {{- end }}
+      {{- include "karton-playground.waitFor" (dict "root" $ "services" $dependencies) | nindent 6 }}
+      containers:
+        - name: {{ $worker.name }}
+          image: {{ $worker.image | quote }}
+          {{- with $worker.command }}
+          command: {{ toJson . }}
+          {{- end }}
+          {{- with $worker.args }}
+          args: {{ toJson . }}
+          {{- end }}
+          env:
+            {{- include "karton-playground.kartonEnv" $ | nindent 12 }}
+            {{- if eq $worker.name "karton-mwdb-reporter" }}
+            - name: KARTON_MWDB_API_URL
+              value: {{ printf "http://%s/api/" (include "karton-playground.name" (dict "root" $ "component" "mwdb-web")) | quote }}
+            - name: KARTON_MWDB_USERNAME
+              value: admin
+            {{- include "karton-playground.secretEnv" (dict "root" $ "name" "KARTON_MWDB_PASSWORD" "key" "mwdb-admin-password") | nindent 12 }}
+            {{- end }}
+          {{- if eq $worker.name "karton-dashboard" }}
+          ports:
+            - name: http
+              containerPort: 5000
+          readinessProbe:
+            httpGet:
+              path: /static/bootstrap.css
+              port: http
+            timeoutSeconds: 5
+          {{- end }}
+          resources:
+            {{- toYaml $worker.resources | nindent 12 }}
+          {{- if eq $worker.name "karton-config-extractor" }}
+          volumeMounts:
+            - name: malduck-modules
+              mountPath: /opt/malduck-modules
+              readOnly: true
+          {{- end }}
+      {{- if eq $worker.name "karton-config-extractor" }}
+      volumes:
+        - name: malduck-modules
+          configMap:
+            name: {{ $karton.extractor.modulesConfigMap | quote }}
+            {{- with $karton.extractor.items }}
+            items:
+              {{- toYaml . | nindent 14 }}
+            {{- end }}
+      {{- end }}
+{{- end }}

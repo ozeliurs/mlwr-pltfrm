@@ -1,0 +1,56 @@
+# Optional existing Secret in the release namespace. Empty generates credentials.
+existingSecret: ""
+waitImage: busybox:1.37.0
+
+persistence:
+  enabled: true
+  # Empty uses the cluster's default StorageClass.
+  storageClass: ""
+
+postgres:
+  image: postgres:17.2
+  size: 5Gi
+  resources: {}
+
+redis:
+  image: redis:alpine
+  size: 1Gi
+  resources: {}
+
+silo:
+  image: pgsty/silo:RELEASE.2026-09-16T00-00-00Z
+  size: 20Gi
+  resources: {}
+
+mwdb:
+  image: certpl/mwdb:v2.19.0
+  baseUrl: http://127.0.0.1:8080
+  resources: {}
+
+mwdbWeb:
+  image: certpl/mwdb-web:v2.19.0
+  maxUploadSize: 50M
+  resources: {}
+
+karton:
+  systemImage: certpl/karton-system:v5.9.1
+  router:
+    resources: {}
+  gc:
+    resources: {}
+  classifier:
+    image: certpl/karton-classifier:v2.2.0
+    resources: {}
+  dashboard:
+    image: certpl/karton-dashboard:v1.7.0
+    resources: {}
+  reporter:
+    image: certpl/karton-mwdb-reporter:v1.3.0
+    resources: {}
+  extractor:
+    image: certpl/karton-config-extractor:v2.3.1
+    resources: {}
+    # Set to a ConfigMap containing Malduck Python modules and YARA rules
+    # to deploy the extractor. Use items to map keys into subdirectories.
+    modulesConfigMap: ""
+    items: []
