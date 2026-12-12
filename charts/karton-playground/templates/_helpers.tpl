@@ -100,15 +100,14 @@ spec:
 {{- end -}}
 
 {{- define "karton-playground.waitFor" -}}
-initContainers:
-  - name: wait-for-services
-    image: {{ .root.Values.waitImage | quote }}
-    command: [sh, "-ec"]
-    args:
-      - |
-        {{- range $component, $port := .services }}
-        until nc -z -w 2 {{ include "karton-playground.name" (dict "root" $.root "component" $component) }} {{ $port }}; do
-          sleep 2
-        done
-        {{- end }}
+- name: wait-for-services
+  image: {{ .root.Values.waitImage | quote }}
+  command: [sh, "-ec"]
+  args:
+    - |
+      {{- range $component, $port := .services }}
+      until nc -z -w 2 {{ include "karton-playground.name" (dict "root" $.root "component" $component) }} {{ $port }}; do
+        sleep 2
+      done
+      {{- end }}
 {{- end -}}

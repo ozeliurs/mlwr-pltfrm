@@ -26,7 +26,8 @@ spec:
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
-      {{- include "karton-playground.waitFor" (dict "root" . "services" (dict "postgres" 5432 "redis" 6379 "silo" 9000)) | nindent 6 }}
+      initContainers:
+        {{- include "karton-playground.waitFor" (dict "root" . "services" (dict "postgres" 5432 "redis" 6379 "silo" 9000)) | nindent 8 }}
       containers:
         - name: mwdb
           image: {{ .Values.mwdb.image | quote }}

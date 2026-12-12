@@ -57,6 +57,12 @@ karton:
   reporter:
     image: certpl/karton-mwdb-reporter:v1.3.0
     resources: {}
+  yaramatcher:
+    enabled: true
+    image: certpl/karton-yaramatcher:v1.3.0
+    # Public Malpedia YARA-Signator archive, fetched at pod startup.
+    rulesUrl: https://malpedia.caad.fkie.fraunhofer.de/api/get/yara/auto/zip
+    resources: {}
   extractor:
     image: certpl/karton-config-extractor:v2.3.1
     resources: {}

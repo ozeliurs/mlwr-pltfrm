@@ -9,8 +9,14 @@
 {{- if $karton.extractor.modulesConfigMap }}
 {{- $workers = append $workers (dict "name" "karton-config-extractor" "image" $karton.extractor.image "resources" $karton.extractor.resources "command" (list "karton-config-extractor") "args" (list "--modules" "/opt/malduck-modules")) }}
 {{- end }}
+{{- with $karton.yaramatcher }}
+{{- if .enabled }}
+{{- $workers = append $workers (dict "name" "karton-yaramatcher" "image" .image "resources" .resources "command" (list "karton-yaramatcher") "args" (list "--rules" "/malpedia/rules")) }}
+{{- end }}
+{{- end }}
 {{- range $worker := $workers }}
 {{- $ctx := dict "root" $ "component" $worker.name }}
+{{- $isYaraMatcher := eq $worker.name "karton-yaramatcher" }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -35,7 +41,22 @@ spec:
       {{- if eq $worker.name "karton-mwdb-reporter" }}
         {{- $_ := set $dependencies "mwdb-web" 80 }}
       {{- end }}
-      {{- include "karton-playground.waitFor" (dict "root" $ "services" $dependencies) | nindent 6 }}
+      initContainers:
+        {{- include "karton-playground.waitFor" (dict "root" $ "services" $dependencies) | nindent 8 }}
+        {{- if $isYaraMatcher }}
+        - name: import-malpedia-rules
+          image: {{ $worker.image | quote }}
+          command: [python3, "-c"]
+          args:
+            - |
+              {{- $.Files.Get "files/import-malpedia-rules.py" | trim | nindent 14 }}
+          env:
+            - name: MALPEDIA_RULES_URL
+              value: {{ required "karton.yaramatcher.rulesUrl is required when the YARA matcher is enabled" $karton.yaramatcher.rulesUrl | quote }}
+          volumeMounts:
+            - name: malpedia-rules
+              mountPath: /malpedia
+        {{- end }}
       containers:
         - name: {{ $worker.name }}
           image: {{ $worker.image | quote }}
@@ -73,6 +94,11 @@ spec:
             - name: malduck-modules
               mountPath: /opt/malduck-modules
               readOnly: true
+          {{- else if $isYaraMatcher }}
+          volumeMounts:
+            - name: malpedia-rules
+              mountPath: /malpedia
+              readOnly: true
           {{- end }}
       {{- if eq $worker.name "karton-config-extractor" }}
       volumes:
@@ -83,5 +109,9 @@ spec:
             items:
               {{- toYaml . | nindent 14 }}
             {{- end }}
+      {{- else if $isYaraMatcher }}
+      volumes:
+        - name: malpedia-rules
+          emptyDir: {}
       {{- end }}
 {{- end }}
