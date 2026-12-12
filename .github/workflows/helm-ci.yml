@@ -1,0 +1,40 @@
+name: Helm chart CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Lint chart
+        run: helm lint charts/karton-playground --strict
+
+      - name: Render defaults
+        run: helm template playground charts/karton-playground > /dev/null
+
+      - name: Render with ingress and optional workers, without persistence
+        run: |
+          helm template playground charts/karton-playground \
+            --set persistence.enabled=false \
+            --set ingress.enabled=true \
+            --set ingress.host=mwdb.example.com \
+            --set ingress.tlsSecretName=mwdb-tls \
+            --set karton.archiveExtractor.enabled=true \
+            --set karton.yaramatcher.enabled=true \
+            --set karton.extractor.modulesConfigMap=malduck-modules \
+            > /dev/null
+
+      - name: Render without optional workers
+        run: |
+          helm template playground charts/karton-playground \
+            --set karton.archiveExtractor.enabled=false \
+            --set karton.yaramatcher.enabled=false \
+            --set-string karton.extractor.modulesConfigMap= \
+            > /dev/null
